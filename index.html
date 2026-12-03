@@ -8,14 +8,18 @@
 <title>Для тебя · цветочная открытка</title>
 <style>
 *{box-sizing:border-box}html{background:#100910;color:#fce5e9;font-family:Georgia,'Times New Roman',serif}body{margin:0}main{min-height:100svh;max-width:560px;margin:auto;padding:calc(30px + env(safe-area-inset-top)) 24px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 49%,#30102355,transparent 58%)}main:before{content:'';position:absolute;inset:14px;border:1px solid #e8a4b325;border-radius:180px 180px 8px 8px;pointer-events:none}.eyebrow{font:11px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:4px;text-transform:uppercase;color:#b78f9e;margin:32px 0 12px}h1{font-size:clamp(54px,16vw,82px);font-weight:400;font-style:italic;letter-spacing:-3px;margin:0;text-shadow:0 2px 28px #e598b52b}.rule{width:40px;height:1px;background:#d39aab80;margin:20px auto 0}.flower{width:calc(100% + 48px);aspect-ratio:1.04;position:relative;margin:0 -24px;flex-shrink:0}canvas{width:100%;height:100%;display:block}.wish{font-size:clamp(19px,5vw,25px);line-height:1.55;font-style:italic;max-width:290px;margin:-8px 0 25px;color:#edc8d1}button{background:#e8a7ba12;color:#f8d7e1;border:1px solid #d59aac55;border-radius:40px;padding:14px 26px;font:14px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;min-height:48px}button:hover{background:#e8a7ba25}button:focus-visible,summary:focus-visible{outline:2px solid #f4adc8;outline-offset:5px}.foot{font:11px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:2px;color:#b88b9d;margin:24px 0 15px}details{position:relative;max-width:300px;font:13px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;color:#b996a4}summary{cursor:pointer;padding:8px}details p{margin:8px 0}#status{font-size:12px;color:#d5a5b6} @media(max-height:740px){.eyebrow{margin-top:17px}h1{font-size:58px}.flower{width:min(calc(100% + 48px),360px)}.wish{margin-bottom:15px;font-size:20px}.foot{margin:16px 0 8px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.sound{position:absolute;right:26px;top:24px;padding:10px 14px;min-height:44px;font-size:13px;z-index:2}.music-hint{font:12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#c39cae;margin:10px 0 0;max-width:280px}.santa{font-style:italic;font-size:18px;color:#dba7ba;margin:0 0 22px}
 </style>
 </head>
 <body><main>
+<audio id="music" src="./music.aac" preload="auto" loop playsinline></audio>
+<button id="sound" class="sound" type="button" aria-label="Включить музыку" aria-pressed="false">♫ Включить</button>
 <p class="eyebrow">Маленькое чудо</p><h1>Для тебя</h1><div class="rule"></div>
 <div class="flower"><canvas id="flower" role="img" aria-label="Розовый объёмный цветок из букв и символов: лепестки медленно раскрываются"></canvas></div>
 <p class="wish">Пусть каждый день<br>расцветает чем-то прекрасным.</p>
 <button id="replay" type="button">Расцвести ещё раз</button>
-<p class="foot">С ТЕПЛОМ, ДЛЯ ТЕБЯ</p>
+<p id="music-hint" class="music-hint" role="status">Коснись открытки, чтобы заиграла музыка</p>
+<p class="foot">С ТЕПЛОМ, ДЛЯ ТЕБЯ</p><p class="santa">От тайного Санты.</p>
 <details><summary>Сохранить на iPhone</summary><p>Открой эту страницу в Safari с интернетом. Дождись сообщения о сохранении, затем нажми «Поделиться» → «На экран Домой». Позже открывай открытку с этой иконки без интернета.</p><p id="status" role="status">Проверяем возможность сохранения…</p></details>
 </main>
 <script>
@@ -37,7 +41,21 @@ ctx.font='bold 7px Menlo, Consolas, monospace';ctx.textBaseline='top';for(let ix
 }
 function frame(now){if(!document.hidden&&now-last>32){last=now;let t=(now-begin)/1000;if(reduced){draw(7);stopped=true;return}if(t>=14){begin=now; t=0}draw(t)}requestAnimationFrame(frame)}
 document.getElementById('replay').addEventListener('click',()=>{begin=performance.now();if(reduced)draw(7)});requestAnimationFrame(frame);
-const status=document.getElementById('status');if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{status.textContent='Открытка сохранена для работы без интернета. Теперь добавь её на экран Домой.'}).catch(()=>{status.textContent='Сохранение не удалось. Пока открывай открытку с интернетом.'})}else status.textContent='Это локальная версия. Для сохранения на iPhone нужна опубликованная HTTPS-ссылка.';
+const music=document.getElementById('music'),sound=document.getElementById('sound'),hint=document.getElementById('music-hint');
+let manualMute=false,starting=false,musicGeneration=0;music.volume=.45;
+function showSound(){const on=!music.paused&&!music.muted;sound.textContent=on?'♫ Выключить':'♫ Включить';sound.setAttribute('aria-label',on?'Выключить музыку':'Включить музыку');sound.setAttribute('aria-pressed',String(on))}
+async function playMusic(){if(starting||manualMute)return;starting=true;const generation=musicGeneration;try{await music.play();if(generation!==musicGeneration)return;hint.textContent='Ibrahim Maalouf · True Sorry'}catch(e){if(generation===musicGeneration)hint.textContent=e.name==='NotAllowedError'?'Нажми «♫ Включить», чтобы заиграла музыка':'Музыка не загрузилась. Проверь интернет и нажми «♫ Включить».'}finally{if(generation===musicGeneration)starting=false;showSound()}}
+sound.addEventListener('click',e=>{e.stopPropagation();if(!music.paused){manualMute=true;music.pause();hint.textContent='Музыка выключена'}else{manualMute=false;playMusic()}showSound()});
+document.querySelector('main').addEventListener('click',e=>{if(e.target.closest('#sound,details'))return;if(music.paused&&!manualMute)playMusic()});
+music.addEventListener('play',showSound);music.addEventListener('pause',showSound);
+function resetMusic(){musicGeneration++;starting=false;music.pause();try{music.currentTime=0}catch(e){}manualMute=false;showSound();hint.textContent='Коснись открытки, чтобы заиграла музыка'}
+window.addEventListener('pagehide',resetMusic);window.addEventListener('pageshow',()=>{resetMusic();playMusic()});
+const status=document.getElementById('status');
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){
+let refreshing=false;const controlled=!!navigator.serviceWorker.controller;
+navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled&&!refreshing){refreshing=true;location.reload()}});
+navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async reg=>{await reg.update();await navigator.serviceWorker.ready;const check=async()=>{const cache=await caches.open('flower-card-v2-music');if(await cache.match('./music.aac')){status.textContent='Открытка и музыка сохранены. Добавь на экран Домой и проверь запуск в авиарежиме.';return true}return false};if(!await check()){status.textContent='Сохраняем открытку и музыку…';const worker=reg.installing||reg.waiting;if(worker)worker.addEventListener('statechange',()=>{if(worker.state==='activated')check();if(worker.state==='redundant')status.textContent='Музыку сохранить не удалось. Открой страницу ещё раз с интернетом.'})}}).catch(()=>{status.textContent='Сохранение не удалось. Открой открытку ещё раз с интернетом.'})
+}else status.textContent='Это локальная версия. Для сохранения на iPhone открой опубликованную HTTPS-ссылку.';
 </script>
 <!-- MIT License
 Copyright (c) 2026 Edward Jones
