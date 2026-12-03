@@ -1,11 +1,11 @@
-const CACHE='flower-card-v3';
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['./','./index.html','./music.aac'])).then(()=>self.skipWaiting())));
+const CACHE='flower-card-v4';
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{for(const path of ['./','./index.html','./card-v4.html','./music.aac']){const response=await fetch(new Request(path,{cache:'reload'}));if(!response.ok)throw Error('Offline save failed: '+path);await cache.put(path,response)}}).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('flower-card-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE);
-  if(req.mode==='navigate'){try{const fresh=await fetch(req);if(fresh.ok)await cache.put('./index.html',fresh.clone());return fresh}catch(e){return await cache.match('./index.html')||Response.error()}}
+  if(req.mode==='navigate'){try{const fresh=await fetch(new Request(req,{cache:'no-store'}));if(fresh.ok)await cache.put('./index.html',fresh.clone());return fresh}catch(e){return await cache.match('./index.html')||Response.error()}}
   const hit=await cache.match(req.url);if(!hit)return fetch(req);
   const range=req.headers.get('range');if(!range)return hit;
   const blob=await hit.blob(),m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return fetch(req);
